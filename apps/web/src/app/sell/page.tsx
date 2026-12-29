@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, ImagePlus, Upload } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorBanner } from '@/components/ErrorBanner';
@@ -8,116 +8,93 @@ import { ListingVisual } from '@/components/ListingVisual';
 import { StatusBadge } from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { addSellerListing, PRESET_PROPERTY_IMAGES } from '@/lib/showcase';
 
 export default function SellPropertyPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [title, setTitle] = useState('');
   const [propertyName, setPropertyName] = useState('');
+  const [addressLine1, setAddressLine1] = useState('');
   const [city, setCity] = useState('Bengaluru');
   const [state, setState] = useState('KA');
+  const [postalCode, setPostalCode] = useState('560001');
   const [propertyType, setPropertyType] = useState('APARTMENT');
-  const [intent, setIntent] = useState<'BUY' | 'RENT'>('BUY');
-  const [price, setPrice] = useState('12500000');
-  const [bedrooms, setBedrooms] = useState('3');
-  const [bathrooms, setBathrooms] = useState('2.5');
-  const [areaSqft, setAreaSqft] = useState('1650');
-  const [imageUrl, setImageUrl] = useState(PRESET_PROPERTY_IMAGES[0]!.url);
+  const [intent, setIntent] = useState<'BUY' | 'RENT'>('RENT');
+  const [price, setPrice] = useState('42000');
+  const [bedrooms, setBedrooms] = useState('2');
+  const [bathrooms, setBathrooms] = useState('2.0');
+  const [areaSqft, setAreaSqft] = useState('1250');
+  const [imageUrl, setImageUrl] = useState('');
   const [description, setDescription] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [createdListingId, setCreatedListingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-  }
+  const canPublish = Boolean(user && (user.role === 'OWNER' || user.role === 'ADMIN'));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setSubmitted(false);
+    setCreatedListingId(null);
 
-    if (!title.trim() || !propertyName.trim() || !city.trim()) {
-      setError('Please enter a listing title, property name, and city.');
+    if (!canPublish) {
+      setError('Please sign in with an Owner account to publish a property.');
       return;
     }
 
-    const newItem = {
-      id: `seller-${Date.now()}`,
-      unit_id: `unit-${Date.now()}`,
-      title: title.trim(),
-      property_name: propertyName.trim(),
-      city: city.trim(),
-      state: state.trim() || 'IN',
-      property_type: propertyType,
-      intent,
-      monthly_rent: price || '0',
-      deposit_amount: '100000',
-      bedrooms: Number(bedrooms) || 1,
-      bathrooms: bathrooms || '1.0',
-      area_sqft: Number(areaSqft) || 1000,
-      status: 'ACTIVE',
-      image_url: imageUrl,
-      description: description.trim(),
-    };
+    setSubmitting(true);
+    try {
+      const propRes = await apiFetch<{ data: { id: string } }>('/properties', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: propertyName.trim(),
+          addressLine1: addressLine1.trim() || `${propertyName.trim()}, ${city.trim()}`,
+          city: city.trim(),
+          state: state.trim() || 'KA',
+          postalCode: postalCode.trim() || '560001',
+          propertyType,
+          totalUnits: 1,
+          description: description.trim() || undefined,
+        }),
+      });
 
-    addSellerListing(newItem);
+      const unitRes = await apiFetch<{ data: { id: string } }>('/units', {
+        method: 'POST',
+        body: JSON.stringify({
+          propertyId: propRes.data.id,
+          unitNumber: '101',
+          floor: 1,
+          bedrooms: Number(bedrooms) || 1,
+          bathrooms: Number(bathrooms) || 1,
+          areaSqft: Number(areaSqft) || 1000,
+          baseRent: Number(price) || 25000,
+          securityDeposit: (Number(price) || 25000) * 3,
+          status: 'AVAILABLE',
+        }),
+      });
 
-    // If signed in as an Owner/Admin with a live DB, persist property -> unit -> listing.
-    if (user && (user.role === 'OWNER' || user.role === 'ADMIN')) {
-      try {
-        const propRes = await apiFetch<{ data: { id: string } }>('/properties', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: propertyName.trim(),
-            addressLine1: `${propertyName.trim()}, ${city.trim()}`,
-            city: city.trim(),
-            state: state.trim() || 'KA',
-            postalCode: '560001',
-            propertyType,
-            totalUnits: 1,
-            description: description.trim() || undefined,
-          }),
-        });
-        const unitRes = await apiFetch<{ data: { id: string } }>('/units', {
-          method: 'POST',
-          body: JSON.stringify({
-            propertyId: propRes.data.id,
-            unitNumber: '101',
-            floor: 1,
-            bedrooms: Number(bedrooms) || 1,
-            bathrooms: Number(bathrooms) || 1,
-            areaSqft: Number(areaSqft) || 1000,
-            baseRent: Number(price) || 25000,
-            securityDeposit: 100000,
-            status: 'AVAILABLE',
-          }),
-        });
-        await apiFetch('/listings', {
-          method: 'POST',
-          body: JSON.stringify({
-            unitId: unitRes.data.id,
-            title: title.trim(),
-            description: description.trim() || undefined,
-            monthlyRent: Number(price) || 25000,
-            depositAmount: 100000,
-            availableFrom: new Date().toISOString().slice(0, 10),
-            status: 'ACTIVE',
-          }),
-        });
-      } catch {
-        // Showcase card is already saved locally even if DB is offline.
-      }
+      const listingRes = await apiFetch<{ data: { id: string } }>('/listings', {
+        method: 'POST',
+        body: JSON.stringify({
+          unitId: unitRes.data.id,
+          title: title.trim(),
+          description: description.trim() || undefined,
+          monthlyRent: Number(price) || 25000,
+          depositAmount: (Number(price) || 25000) * 3,
+          availableFrom: new Date().toISOString().slice(0, 10),
+          status: 'ACTIVE',
+        }),
+      });
+
+      setCreatedListingId(listingRes.data.id);
+      setTitle('');
+      setPropertyName('');
+      setAddressLine1('');
+      setDescription('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to publish property');
+    } finally {
+      setSubmitting(false);
     }
-
-    setSubmitted(true);
   }
 
   return (
@@ -125,19 +102,36 @@ export default function SellPropertyPage() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-900">List &amp; Sell Your Property</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Add your property details and upload or choose a property image to publish your listing
-          card into the PropertySphere showcase.
+          Publish your property, unit details, and photo directly to PropertySphere.
         </p>
       </div>
 
-      {submitted ? (
+      {!loading && !canPublish ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+          <div className="flex items-center gap-2.5">
+            <Lock className="h-4 w-4 shrink-0" />
+            <span>
+              Sign in or create an account as <strong>Sell / List Property</strong> to publish
+              verified listings.
+            </span>
+          </div>
+          <Link
+            href="/auth"
+            className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+          >
+            Sign in / Create Account
+          </Link>
+        </div>
+      ) : null}
+
+      {createdListingId ? (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>Your property listing card has been published to the showcase!</span>
+            <span>Your property listing is now live!</span>
           </div>
-          <Link href="/" className="font-semibold underline">
-            View in Card Showcase &rarr;
+          <Link href={`/properties/${createdListingId}`} className="font-semibold underline">
+            View Published Listing &rarr;
           </Link>
         </div>
       ) : null}
@@ -163,7 +157,7 @@ export default function SellPropertyPage() {
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Sunlit 3BHK Garden Villa"
+                placeholder="e.g. Sunlit 3BHK Garden Residence"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
               />
             </div>
@@ -182,7 +176,20 @@ export default function SellPropertyPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <label htmlFor="addressLine1" className="block text-xs font-medium text-slate-700">
+                Street Address
+              </label>
+              <input
+                id="addressLine1"
+                required
+                value={addressLine1}
+                onChange={(e) => setAddressLine1(e.target.value)}
+                placeholder="14 Residency Road"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+              />
+            </div>
             <div>
               <label htmlFor="city" className="block text-xs font-medium text-slate-700">
                 City
@@ -197,15 +204,26 @@ export default function SellPropertyPage() {
             </div>
             <div>
               <label htmlFor="state" className="block text-xs font-medium text-slate-700">
-                State
+                State &amp; PIN
               </label>
-              <input
-                id="state"
-                value={state}
-                onChange={(e) => setState(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
-              />
+              <div className="mt-1 flex gap-1.5">
+                <input
+                  id="state"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  className="w-16 rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-brand-500"
+                />
+                <input
+                  aria-label="Postal Code"
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-brand-500"
+                />
+              </div>
             </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-5">
             <div>
               <label htmlFor="intent" className="block text-xs font-medium text-slate-700">
                 Listing For
@@ -216,13 +234,10 @@ export default function SellPropertyPage() {
                 onChange={(e) => setIntent(e.target.value as 'BUY' | 'RENT')}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
               >
-                <option value="BUY">For Sale (Sell)</option>
                 <option value="RENT">For Rent</option>
+                <option value="BUY">For Sale</option>
               </select>
             </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-4">
             <div>
               <label htmlFor="propertyType" className="block text-xs font-medium text-slate-700">
                 Property Type
@@ -241,7 +256,7 @@ export default function SellPropertyPage() {
             </div>
             <div>
               <label htmlFor="price" className="block text-xs font-medium text-slate-700">
-                {intent === 'BUY' ? 'Sale Price (INR)' : 'Monthly Rent (INR)'}
+                {intent === 'BUY' ? 'Price (INR)' : 'Monthly Rent'}
               </label>
               <input
                 id="price"
@@ -281,53 +296,19 @@ export default function SellPropertyPage() {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-              <ImagePlus className="h-4 w-4 text-brand-600" />
-              Property Image (used in Card Showcase)
+          <div>
+            <label htmlFor="imageUrl" className="flex items-center gap-2 text-xs font-medium text-slate-700">
+              <ImagePlus className="h-3.5 w-3.5 text-brand-600" />
+              Property Image URL (optional)
             </label>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {PRESET_PROPERTY_IMAGES.map((preset) => (
-                <button
-                  key={preset.url}
-                  type="button"
-                  onClick={() => setImageUrl(preset.url)}
-                  className={`overflow-hidden rounded-lg border text-left transition-all ${
-                    imageUrl === preset.url
-                      ? 'border-brand-600 ring-2 ring-brand-500/40'
-                      : 'border-slate-200'
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={preset.url} alt={preset.label} className="h-14 w-full object-cover" />
-                  <p className="truncate bg-white px-1.5 py-1 text-[10px] font-medium text-slate-700">
-                    {preset.label}
-                  </p>
-                </button>
-              ))}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                type="url"
-                value={imageUrl.startsWith('data:') ? '' : imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="Or paste an image URL (https://...)"
-                aria-label="Property Image URL"
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-brand-500"
-              />
-              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                <Upload className="h-3.5 w-3.5 text-brand-600" />
-                <span>Upload Photo from Device</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
-            </div>
+            <input
+              id="imageUrl"
+              type="url"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="https://..."
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+            />
           </div>
 
           <div>
@@ -346,27 +327,28 @@ export default function SellPropertyPage() {
 
           <button
             type="submit"
-            className="w-full rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-700"
+            disabled={submitting || !canPublish}
+            className="w-full rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
           >
-            Publish Property Card
+            {submitting ? 'Publishing...' : 'Publish Listing'}
           </button>
         </form>
 
         <div className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-            Live Showcase Card Preview
+            Listing Preview
           </h2>
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <ListingVisual
               city={`${city || 'City'}, ${state || 'IN'}`}
-              imageUrl={imageUrl}
+              imageUrl={imageUrl || undefined}
               title={title || 'Property Preview'}
               intent={intent}
             />
             <div className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-semibold text-slate-900">
-                  {title || 'Sunlit 3BHK Garden Villa'}
+                  {title || 'Sunlit 3BHK Garden Residence'}
                 </h3>
                 <StatusBadge status="ACTIVE" />
               </div>

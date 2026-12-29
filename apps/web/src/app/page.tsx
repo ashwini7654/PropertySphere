@@ -5,11 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Calculator, Lightbulb, Map as MapIcon, PlusCircle, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorBanner } from '@/components/ErrorBanner';
 import { ListingVisual } from '@/components/ListingVisual';
+import { LoadingState } from '@/components/LoadingState';
 import { StatusBadge } from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/api';
-import { getShowcaseListings, type ShowcaseProperty } from '@/lib/showcase';
 
 interface PublicListing {
   id: string;
@@ -42,23 +44,17 @@ export default function HomePage() {
   const [minRent, setMinRent] = useState('');
   const [maxRent, setMaxRent] = useState('');
   const [bedrooms, setBedrooms] = useState('');
-  const [showcase, setShowcase] = useState<ShowcaseProperty[]>([]);
 
-  useEffect(() => {
-    setShowcase(getShowcaseListings());
-  }, []);
-
-  const { data } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['featured-listings'],
-    queryFn: () => apiFetch<PaginatedResponse<PublicListing>>('/listings?limit=6&status=ACTIVE'),
-    retry: false,
+    queryFn: () => apiFetch<PaginatedResponse<PublicListing>>('/listings?limit=8&status=ACTIVE'),
   });
 
   const intelQuery = useQuery({
     queryKey: ['portfolio-intel-summary'],
     queryFn: async () => {
       const res = await fetch('/intel/api/v1/analytics/portfolio');
-      if (!res.ok) throw new Error('Intel unavailable');
+      if (!res.ok) throw new Error('Market analytics unavailable');
       return (await res.json()) as {
         occupancy_rate_pct: string;
         gross_rental_yield_pct: string;
@@ -85,25 +81,7 @@ export default function HomePage() {
     router.push(`/properties?${params.toString()}`);
   }
 
-  const cards: ShowcaseProperty[] =
-    data && data.data.length > 0
-      ? data.data.map((item) => ({
-          id: item.id,
-          unit_id: item.unit_id,
-          title: item.title,
-          property_name: item.property_name,
-          city: item.city,
-          state: item.state,
-          property_type: 'APARTMENT',
-          intent: 'RENT',
-          monthly_rent: item.monthly_rent,
-          deposit_amount: item.deposit_amount,
-          bedrooms: item.bedrooms,
-          bathrooms: item.bathrooms,
-          area_sqft: item.area_sqft,
-          status: item.status,
-        }))
-      : showcase;
+  const listings = data?.data ?? [];
 
   return (
     <div>
@@ -152,10 +130,7 @@ export default function HomePage() {
         </div>
 
         <div className="relative bg-brand-700/95 pb-8 pt-4">
-          <form
-            onSubmit={handleHeroSearch}
-            className="mx-auto max-w-5xl px-4 sm:px-6"
-          >
+          <form onSubmit={handleHeroSearch} className="mx-auto max-w-5xl px-4 sm:px-6">
             <div className="flex flex-col gap-2 rounded-xl bg-white p-2 text-slate-900 shadow-lg sm:flex-row sm:items-center">
               <div className="flex flex-1 items-center gap-2 px-3">
                 <Search className="h-4 w-4 shrink-0 text-slate-400" />
@@ -235,9 +210,9 @@ export default function HomePage() {
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">Property Card Showcase</h2>
+            <h2 className="text-2xl font-bold text-slate-900">Featured Properties</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Explore properties for sale and rent, or list your own property with custom photos.
+              Verified residences and commercial spaces available for tour, lease, or purchase.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -258,41 +233,57 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((listing) => (
-            <Link
-              key={listing.id}
-              href={`/properties/${listing.id}`}
-              className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
-            >
-              <ListingVisual
-                city={`${listing.city}, ${listing.state}`}
-                imageUrl={listing.image_url}
-                title={listing.title}
-                intent={listing.intent}
-              />
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="line-clamp-1 font-semibold text-slate-900 group-hover:text-brand-600">
-                    {listing.title}
-                  </h3>
-                  <StatusBadge status={listing.status} />
-                </div>
-                <p className="mt-1 text-xs text-slate-500">{listing.property_name}</p>
-                <div className="mt-4 flex items-baseline justify-between border-t border-slate-100 pt-3">
-                  <span className="text-base font-bold text-slate-900">
-                    INR {Number(listing.monthly_rent).toLocaleString()}
-                    {listing.intent === 'RENT' ? (
-                      <span className="text-xs font-normal text-slate-500">/mo</span>
-                    ) : null}
-                  </span>
-                  <span className="text-xs text-slate-600">
-                    {listing.bedrooms} BHK &middot; {listing.area_sqft} sqft
-                  </span>
-                </div>
-              </div>
-            </Link>
-          ))}
+        <div className="mt-6">
+          {isLoading ? (
+            <LoadingState label="Loading featured properties..." />
+          ) : isError ? (
+            <ErrorBanner
+              message={error instanceof Error ? error.message : 'Unable to load properties'}
+            />
+          ) : listings.length === 0 ? (
+            <EmptyState
+              title="No active listings available right now"
+              description="List a property or check back shortly for new verified units."
+              action={
+                <Link
+                  href="/sell"
+                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white"
+                >
+                  List Your Property
+                </Link>
+              }
+            />
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {listings.map((listing) => (
+                <Link
+                  key={listing.id}
+                  href={`/properties/${listing.id}`}
+                  className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+                >
+                  <ListingVisual city={`${listing.city}, ${listing.state}`} title={listing.title} />
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="line-clamp-1 font-semibold text-slate-900 group-hover:text-brand-600">
+                        {listing.title}
+                      </h3>
+                      <StatusBadge status={listing.status} />
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">{listing.property_name}</p>
+                    <div className="mt-4 flex items-baseline justify-between border-t border-slate-100 pt-3">
+                      <span className="text-base font-bold text-slate-900">
+                        INR {Number(listing.monthly_rent).toLocaleString()}
+                        <span className="text-xs font-normal text-slate-500">/mo</span>
+                      </span>
+                      <span className="text-xs text-slate-600">
+                        {listing.bedrooms} BHK &middot; {listing.area_sqft} sqft
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -300,10 +291,10 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:grid-cols-2 sm:px-6">
           <div className="rounded-xl border border-slate-200 p-6">
             <Calculator className="h-7 w-7 text-brand-600" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">Rental Yield &amp; Affordability</h2>
+            <h2 className="mt-3 text-lg font-bold text-slate-900">Market Yield &amp; Valuation</h2>
             <p className="mt-1.5 text-sm text-slate-600">
-              Estimate gross/net rental yields, operating expense ratios, and income-capitalization
-              valuations using our Property Intelligence service.
+              Live occupancy, gross rental yield, and income-capitalization valuation across
+              active portfolio properties.
             </p>
             {intelQuery.data ? (
               <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-xs">
@@ -328,10 +319,10 @@ export default function HomePage() {
           </div>
           <div id="advice" className="rounded-xl border border-slate-200 p-6">
             <Lightbulb className="h-7 w-7 text-rose-600" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">Buying, Renting &amp; Selling Advice</h2>
+            <h2 className="mt-3 text-lg font-bold text-slate-900">Buying, Renting &amp; Selling Guides</h2>
             <p className="mt-1.5 text-sm text-slate-600">
               Create an account tailored to your goal—Buy, Rent, or Sell—and manage site visits,
-              applications, leases, and facility requests in one place.
+              applications, leases, and maintenance requests in one place.
             </p>
           </div>
         </div>

@@ -13,6 +13,7 @@ RUN npm ci
 
 COPY packages/shared/src ./packages/shared/src
 COPY apps/web/src ./apps/web/src
+COPY apps/web/public ./apps/web/public
 
 RUN npm --workspace @propertysphere/shared run build && npm --workspace @propertysphere/web run build
 
@@ -27,6 +28,7 @@ COPY --chown=node:node --from=builder /app/packages/shared/package.json ./packag
 COPY --chown=node:node --from=builder /app/packages/shared/dist ./packages/shared/dist
 COPY --chown=node:node --from=builder /app/apps/web/package.json ./apps/web/package.json
 COPY --chown=node:node --from=builder /app/apps/web/next.config.ts ./apps/web/next.config.ts
+COPY --chown=node:node --from=builder /app/apps/web/public ./apps/web/public
 COPY --chown=node:node --from=builder /app/apps/web/.next ./apps/web/.next
 
 USER node
