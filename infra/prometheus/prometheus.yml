@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: propertysphere-api
+    metrics_path: /health
+    static_configs:
+      - targets: ["api:4000"]
+
+  - job_name: propertysphere-intel
+    metrics_path: /health
+    static_configs:
+      - targets: ["property-intel:8000"]
+
+  - job_name: propertysphere-nginx
+    metrics_path: /
+    static_configs:
+      - targets: ["nginx:80"]

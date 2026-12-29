@@ -1,0 +1,92 @@
+{
+  "info": {
+    "name": "PropertySphere API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Core API flows for PropertySphere REST API and Property Intelligence service."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "intelUrl", "value": "http://localhost:8080/intel/api/v1" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner1@propertysphere.example\",\n  \"password\": \"Password123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Listings - Public Search",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/listings?city=Bengaluru&status=ACTIVE"
+      }
+    },
+    {
+      "name": "Applications - Submit",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"unitId\": \"30000000-0000-4000-8000-000000000002\",\n  \"monthlyIncome\": 95000,\n  \"moveInDate\": \"2027-02-01\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Integrations - Sandbox E-Sign Envelope",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/integrations/esign/envelope",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"leaseId\": \"60000000-0000-4000-8000-000000000001\",\n  \"signerEmail\": \"tenant1@propertysphere.example\",\n  \"signerName\": \"Siddharth Nair\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Lifecycle - Activate Lease",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/lifecycle/leases/60000000-0000-4000-8000-000000000001/activate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"signatureEnvelopeId\": \"sbx_env_sample\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Intel - Portfolio Analytics",
+      "request": {
+        "method": "GET",
+        "url": "{{intelUrl}}/analytics/portfolio"
+      }
+    },
+    {
+      "name": "Intel - Geospatial Radius Search",
+      "request": {
+        "method": "GET",
+        "url": "{{intelUrl}}/geo/search?lat=12.971599&lng=77.594563&radius_km=15"
+      }
+    }
+  ]
+}
