@@ -223,4 +223,92 @@ describe('Phase 7: Workflow Regression Tests', () => {
     expect(assignRes.status).toBe(200);
     expect(assignRes.body.data.status).toBe('ASSIGNED');
   });
+
+  it('enforces ADMIN-only /audit-logs, deposit settlement bounds, and /metrics exposition', async () => {
+    const DEPOSIT_1 = '63000000-0000-4000-8000-000000000001';
+    const ADMIN_ID = '10000000-0000-4000-8000-000000000009';
+
+    const db = createMockDb((sql) => {
+      if (sql.includes('FROM audit_logs al')) {
+        if (sql.includes('COUNT(*)')) {
+          return { rows: [{ count: '1' }], rowCount: 1 };
+        }
+        return {
+          rows: [{ id: 1, action: 'LEASE_ACTIVATED', entity_type: 'LEASE', entity_id: LEASE_1 }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes('FROM deposits d')) {
+        return {
+          rows: [
+            {
+              id: DEPOSIT_1,
+              lease_id: LEASE_1,
+              owner_id: OWNER_A,
+              amount_held: '150000.00',
+              status: 'HELD',
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes('UPDATE deposits')) {
+        return {
+          rows: [
+            {
+              id: DEPOSIT_1,
+              deductions: '12000.00',
+              refunded_amount: '138000.00',
+              amount_held: '0.00',
+              status: 'PARTIALLY_REFUNDED',
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const app = createApp(db);
+    const ownerToken = tokenFor({
+      id: OWNER_A,
+      email: 'owner1@propertysphere.example',
+      fullName: 'Owner A',
+      role: 'OWNER',
+    });
+    const adminToken = tokenFor({
+      id: ADMIN_ID,
+      email: 'admin@propertysphere.example',
+      fullName: 'Admin',
+      role: 'ADMIN',
+    });
+
+    const deniedAudit = await request(app)
+      .get('/api/v1/audit-logs')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(deniedAudit.status).toBe(403);
+
+    const adminAudit = await request(app)
+      .get('/api/v1/audit-logs')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminAudit.status).toBe(200);
+    expect(adminAudit.body.data).toHaveLength(1);
+
+    const overDeduct = await request(app)
+      .post(`/api/v1/deposits/${DEPOSIT_1}/settle`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ deductions: 200000 });
+    expect(overDeduct.status).toBe(400);
+
+    const settled = await request(app)
+      .post(`/api/v1/deposits/${DEPOSIT_1}/settle`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ deductions: 12000, reason: 'Painting touch-up' });
+    expect(settled.status).toBe(200);
+    expect(settled.body.data.status).toBe('PARTIALLY_REFUNDED');
+
+    const metricsRes = await request(app).get('/metrics');
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.text).toContain('propertysphere_api_up 1');
+  });
 });
