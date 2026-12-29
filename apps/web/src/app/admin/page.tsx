@@ -73,7 +73,7 @@ export default function AdminPortalPage() {
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">Immutable Audit Logs</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Live append-only records from <code className="rounded bg-slate-100 px-1 py-0.5">/api/v1/audit-logs</code>.
+            Real-time immutable system audit trail.
           </p>
           <div className="mt-4">
             {auditQuery.isLoading ? (

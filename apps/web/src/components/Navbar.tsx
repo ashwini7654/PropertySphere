@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
@@ -21,10 +21,13 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-            <Building2 className="h-4 w-4" />
-          </span>
+        <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="PropertySphere logo"
+            className="h-9 w-9 rounded-lg object-contain"
+          />
           <span className="text-xl">
             <span className="text-brand-600">property</span>
             <span className="text-rose-600">sphere</span>

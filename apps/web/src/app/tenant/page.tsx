@@ -76,7 +76,7 @@ export default function TenantPortalPage() {
         }),
       });
       setPayAmount('');
-      setMessage('Payment recorded via sandbox payment adapter.');
+      setMessage('Payment recorded successfully.');
       await queryClient.invalidateQueries({ queryKey: ['tenant-rent'] });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to process payment');
@@ -194,7 +194,7 @@ export default function TenantPortalPage() {
             onSubmit={handlePayment}
             className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
           >
-            <h2 className="text-lg font-semibold text-slate-900">Simulated Rent Payment</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Rent Payment</h2>
             <select
               required
               value={payLeaseId}

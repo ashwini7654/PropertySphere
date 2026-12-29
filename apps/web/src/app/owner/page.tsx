@@ -230,7 +230,7 @@ export default function OwnerPortalPage() {
         method: 'POST',
         body: JSON.stringify({ signatureEnvelopeId: envRes.data.envelopeId }),
       });
-      setFeedback('Lease signed (sandbox) and activated with rent schedules!');
+      setFeedback('Lease signed and activated with rent schedules.');
       await queryClient.invalidateQueries({ queryKey: ['owner-leases'] });
       await queryClient.invalidateQueries({ queryKey: ['owner-units'] });
     } catch (err) {
@@ -586,7 +586,7 @@ export default function OwnerPortalPage() {
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
             <ShieldCheck className="h-4 w-4 text-brand-600" />
-            Leases &amp; Sandbox E-Sign Activation
+            Leases &amp; Digital Activation
           </h2>
           {leases.length === 0 ? (
             <p className="mt-2 text-sm text-slate-600">No leases created yet.</p>
@@ -631,7 +631,7 @@ export default function OwnerPortalPage() {
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Lease agreements and property compliance documents are protected by role-scoped access
-            controls via <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">/api/v1/documents/:id</code>.
+            controls.
           </p>
         </section>
       </div>
