@@ -4,12 +4,12 @@ global:
 
 scrape_configs:
   - job_name: propertysphere-api
-    metrics_path: /health
+    metrics_path: /metrics
     static_configs:
       - targets: ["api:4000"]
 
   - job_name: propertysphere-intel
-    metrics_path: /health
+    metrics_path: /metrics
     static_configs:
       - targets: ["property-intel:8000"]
 

@@ -3,7 +3,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.config import settings
-from app.repository import IntelRepository, SyntheticIntelRepository
+from app.repository import IntelRepository, PostgresIntelRepository, SyntheticIntelRepository
 from app.schemas import (
     ArrearsSummary,
     PortfolioAnalyticsResponse,
@@ -19,6 +19,10 @@ router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
 
 
 def get_repository() -> IntelRepository:
+    if settings.database_url:
+        pg_repo = PostgresIntelRepository(settings.database_url)
+        if pg_repo.is_postgres_ready():
+            return pg_repo
     return SyntheticIntelRepository()
 
 
