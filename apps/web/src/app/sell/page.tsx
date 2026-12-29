@@ -70,10 +70,10 @@ export default function SellPropertyPage() {
 
     addSellerListing(newItem);
 
-    // If signed in as an Owner/Admin with a live DB, also persist via the API.
+    // If signed in as an Owner/Admin with a live DB, persist property -> unit -> listing.
     if (user && (user.role === 'OWNER' || user.role === 'ADMIN')) {
       try {
-        await apiFetch('/properties', {
+        const propRes = await apiFetch<{ data: { id: string } }>('/properties', {
           method: 'POST',
           body: JSON.stringify({
             name: propertyName.trim(),
@@ -84,6 +84,32 @@ export default function SellPropertyPage() {
             propertyType,
             totalUnits: 1,
             description: description.trim() || undefined,
+          }),
+        });
+        const unitRes = await apiFetch<{ data: { id: string } }>('/units', {
+          method: 'POST',
+          body: JSON.stringify({
+            propertyId: propRes.data.id,
+            unitNumber: '101',
+            floor: 1,
+            bedrooms: Number(bedrooms) || 1,
+            bathrooms: Number(bathrooms) || 1,
+            areaSqft: Number(areaSqft) || 1000,
+            baseRent: Number(price) || 25000,
+            securityDeposit: 100000,
+            status: 'AVAILABLE',
+          }),
+        });
+        await apiFetch('/listings', {
+          method: 'POST',
+          body: JSON.stringify({
+            unitId: unitRes.data.id,
+            title: title.trim(),
+            description: description.trim() || undefined,
+            monthlyRent: Number(price) || 25000,
+            depositAmount: 100000,
+            availableFrom: new Date().toISOString().slice(0, 10),
+            status: 'ACTIVE',
           }),
         });
       } catch {

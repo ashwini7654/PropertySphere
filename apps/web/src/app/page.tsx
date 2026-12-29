@@ -54,6 +54,21 @@ export default function HomePage() {
     retry: false,
   });
 
+  const intelQuery = useQuery({
+    queryKey: ['portfolio-intel-summary'],
+    queryFn: async () => {
+      const res = await fetch('/intel/api/v1/analytics/portfolio');
+      if (!res.ok) throw new Error('Intel unavailable');
+      return (await res.json()) as {
+        occupancy_rate_pct: string;
+        gross_rental_yield_pct: string;
+        net_rental_yield_pct: string;
+        valuation: { estimated_value: string };
+      };
+    },
+    retry: false,
+  });
+
   function handleHeroSearch(e: React.FormEvent) {
     e.preventDefault();
     if (activeTab === 'SELL') {
@@ -290,6 +305,26 @@ export default function HomePage() {
               Estimate gross/net rental yields, operating expense ratios, and income-capitalization
               valuations using our Property Intelligence service.
             </p>
+            {intelQuery.data ? (
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-xs">
+                <div>
+                  <p className="text-slate-500">Occupancy</p>
+                  <p className="font-bold text-slate-900">{intelQuery.data.occupancy_rate_pct}%</p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Gross Yield</p>
+                  <p className="font-bold text-slate-900">
+                    {intelQuery.data.gross_rental_yield_pct}%
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-500">Est. Value</p>
+                  <p className="font-bold text-slate-900">
+                    INR {Number(intelQuery.data.valuation.estimated_value).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+            ) : null}
           </div>
           <div id="advice" className="rounded-xl border border-slate-200 p-6">
             <Lightbulb className="h-7 w-7 text-rose-600" />
