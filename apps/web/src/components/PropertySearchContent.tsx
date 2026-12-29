@@ -2,7 +2,7 @@
 
 import type { PaginatedResponse } from '@propertysphere/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { MapPin, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -35,6 +35,8 @@ export function PropertySearchContent() {
   const [maxRent, setMaxRent] = useState(searchParams.get('maxRent') ?? '');
   const [bedrooms, setBedrooms] = useState(searchParams.get('bedrooms') ?? '');
   const [status, setStatus] = useState(searchParams.get('status') ?? 'ACTIVE');
+  const [geoMode, setGeoMode] = useState(false);
+  const [radiusKm, setRadiusKm] = useState('25');
   const [page, setPage] = useState(1);
 
   const queryString = (() => {
@@ -50,17 +52,105 @@ export function PropertySearchContent() {
   })();
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['listings-search', queryString],
-    queryFn: () => apiFetch<PaginatedResponse<ListingItem>>(`/listings?${queryString}`),
+    queryKey: ['listings-search', queryString, geoMode, radiusKm],
+    queryFn: async () => {
+      if (!geoMode) {
+        return apiFetch<PaginatedResponse<ListingItem>>(`/listings?${queryString}`);
+      }
+      const geoParams = new URLSearchParams({
+        lat: '12.971599',
+        lng: '77.594563',
+        radius_km: radiusKm || '25',
+        status,
+        page: String(page),
+        limit: '9',
+      });
+      if (city.trim()) geoParams.set('city', city.trim());
+      if (minRent.trim()) geoParams.set('min_rent', minRent.trim());
+      if (maxRent.trim()) geoParams.set('max_rent', maxRent.trim());
+      if (bedrooms.trim()) geoParams.set('bedrooms', bedrooms.trim());
+      const res = await fetch(`/intel/api/v1/geo/search?${geoParams.toString()}`);
+      if (!res.ok) throw new Error('Geospatial search unavailable');
+      const json = (await res.json()) as {
+        data: Array<{
+          listing_id: string;
+          title: string;
+          monthly_rent: string;
+          status: string;
+          bedrooms: number;
+          area_sqft: number;
+          city: string;
+          state: string;
+          distance_km: number;
+        }>;
+        total: number;
+        page: number;
+        limit: number;
+      };
+      return {
+        data: json.data.map((hit) => ({
+          id: hit.listing_id,
+          title: hit.title,
+          monthly_rent: hit.monthly_rent,
+          deposit_amount: '0',
+          status: hit.status,
+          unit_number: `${hit.distance_km} km away`,
+          bedrooms: hit.bedrooms,
+          bathrooms: '2',
+          area_sqft: hit.area_sqft,
+          property_name: hit.city,
+          city: hit.city,
+          state: hit.state,
+        })),
+        pagination: {
+          page: json.page,
+          limit: json.limit,
+          total: json.total,
+          totalPages: Math.max(1, Math.ceil(json.total / json.limit)),
+        },
+      } satisfies PaginatedResponse<ListingItem>;
+    },
   });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">Search Properties</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Filter available units by city, monthly rent, bedrooms, and listing status.
-        </p>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">Search Properties</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Filter available units by city, monthly rent, bedrooms, and listing status.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setGeoMode((prev) => !prev);
+              setPage(1);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+              geoMode
+                ? 'border-brand-600 bg-brand-50 text-brand-700'
+                : 'border-slate-300 bg-white text-slate-700'
+            }`}
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            {geoMode ? 'Geo Radius Active' : 'Enable Geo Radius'}
+          </button>
+          {geoMode ? (
+            <select
+              value={radiusKm}
+              onChange={(e) => setRadiusKm(e.target.value)}
+              aria-label="Search radius km"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+            >
+              <option value="10">10 km</option>
+              <option value="25">25 km</option>
+              <option value="50">50 km</option>
+              <option value="200">200 km</option>
+            </select>
+          ) : null}
+        </div>
       </div>
 
       <div className="mb-8 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-5">

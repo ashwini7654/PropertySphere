@@ -8,6 +8,7 @@ import type { DbPool } from './db/pool.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { createApplicationsRouter } from './routes/applications.js';
+import { createAuditLogsRouter } from './routes/auditLogs.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createDepositsRouter } from './routes/deposits.js';
 import { createDocumentsRouter } from './routes/documents.js';
@@ -58,6 +59,7 @@ export function createApp(db: DbPool): Express {
   apiV1.use('/integrations', createIntegrationsRouter(db));
   apiV1.use('/webhooks', createWebhooksRouter(db));
   apiV1.use('/lifecycle', createLifecycleRouter(db));
+  apiV1.use('/audit-logs', createAuditLogsRouter(db));
 
   app.use('/api/v1', apiV1);
 

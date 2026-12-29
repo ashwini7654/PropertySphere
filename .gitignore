@@ -43,3 +43,8 @@ desktop.ini
 *.swo
 .vscode/
 .idea/
+*.docx
+
+
+#Handbook
+13-propertysphere.docx

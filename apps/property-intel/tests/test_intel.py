@@ -21,6 +21,10 @@ def test_health_and_ready() -> None:
     assert ready.status_code == 200
     assert ready.json() == {"status": "ready", "mode": "synthetic"}
 
+    metrics = client.get("/metrics")
+    assert metrics.status_code == 200
+    assert "propertysphere_intel_up 1" in metrics.text
+
 
 def test_portfolio_and_property_analytics_accuracy() -> None:
     app = create_app()

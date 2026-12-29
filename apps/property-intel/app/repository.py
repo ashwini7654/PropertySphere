@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Protocol
+import psycopg
 
 from app.schemas import (
     ListingRecord,
@@ -18,6 +19,150 @@ class IntelRepository(Protocol):
     def get_listings(self) -> list[ListingRecord]: ...
     def get_rent_schedules(self) -> list[RentScheduleRecord]: ...
     def get_maintenance_requests(self) -> list[MaintenanceRecord]: ...
+
+
+class PostgresIntelRepository:
+    """Read-only PostgreSQL query adapter for PropertySphere Property Intelligence."""
+
+    def __init__(self, database_url: str) -> None:
+        self._database_url = database_url
+
+    def is_postgres_ready(self) -> bool:
+        try:
+            with psycopg.connect(self._database_url, connect_timeout=2) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                    return cur.fetchone() is not None
+        except Exception:
+            return False
+
+    def get_properties(self) -> list[PropertyRecord]:
+        sql = """
+            SELECT p.id::text, p.name, p.city, p.state, p.property_type,
+                   COALESCE(p.latitude, 12.971599)::float8,
+                   COALESCE(p.longitude, 77.594563)::float8,
+                   GREATEST(COALESCE(SUM(u.base_rent), 0) * 12 / 0.055, 10000000.00)::numeric(14,2)
+            FROM properties p
+            LEFT JOIN units u ON u.property_id = p.id
+            GROUP BY p.id
+            ORDER BY p.created_at DESC
+        """
+        with psycopg.connect(self._database_url, connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                return [
+                    PropertyRecord(
+                        id=row[0],
+                        name=row[1],
+                        city=row[2],
+                        state=row[3],
+                        property_type=row[4],
+                        latitude=float(row[5]),
+                        longitude=float(row[6]),
+                        estimated_value=Decimal(str(row[7])),
+                    )
+                    for row in cur.fetchall()
+                ]
+
+    def get_units(self) -> list[UnitRecord]:
+        sql = """
+            SELECT id::text, property_id::text, unit_number, bedrooms, area_sqft, base_rent, status::text
+            FROM units
+        """
+        with psycopg.connect(self._database_url, connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                return [
+                    UnitRecord(
+                        id=row[0],
+                        property_id=row[1],
+                        unit_number=row[2],
+                        bedrooms=int(row[3]),
+                        area_sqft=int(row[4]),
+                        base_rent=Decimal(str(row[5])),
+                        status=row[6],
+                    )
+                    for row in cur.fetchall()
+                ]
+
+    def get_listings(self) -> list[ListingRecord]:
+        sql = """
+            SELECT l.id::text, l.unit_id::text, u.property_id::text, l.title,
+                   p.city, p.state, p.property_type,
+                   COALESCE(p.latitude, 12.971599)::float8,
+                   COALESCE(p.longitude, 77.594563)::float8,
+                   u.bedrooms, u.area_sqft, l.monthly_rent, l.status::text
+            FROM listings l
+            JOIN units u ON u.id = l.unit_id
+            JOIN properties p ON p.id = u.property_id
+        """
+        with psycopg.connect(self._database_url, connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                return [
+                    ListingRecord(
+                        id=row[0],
+                        unit_id=row[1],
+                        property_id=row[2],
+                        title=row[3],
+                        city=row[4],
+                        state=row[5],
+                        property_type=row[6],
+                        latitude=float(row[7]),
+                        longitude=float(row[8]),
+                        bedrooms=int(row[9]),
+                        area_sqft=int(row[10]),
+                        monthly_rent=Decimal(str(row[11])),
+                        status=row[12],
+                    )
+                    for row in cur.fetchall()
+                ]
+
+    def get_rent_schedules(self) -> list[RentScheduleRecord]:
+        sql = """
+            SELECT rs.id::text, u.property_id::text, rs.due_date,
+                   rs.amount_due, rs.amount_paid, rs.status::text
+            FROM rent_schedules rs
+            JOIN leases le ON le.id = rs.lease_id
+            JOIN units u ON u.id = le.unit_id
+        """
+        with psycopg.connect(self._database_url, connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                return [
+                    RentScheduleRecord(
+                        id=row[0],
+                        property_id=row[1],
+                        due_date=row[2],
+                        amount_due=Decimal(str(row[3])),
+                        amount_paid=Decimal(str(row[4])),
+                        status=row[5],
+                    )
+                    for row in cur.fetchall()
+                ]
+
+    def get_maintenance_requests(self) -> list[MaintenanceRecord]:
+        sql = """
+            SELECT mr.id::text, u.property_id::text,
+                   COALESCE(mr.estimated_cost, 0)::numeric(12,2),
+                   mr.actual_cost,
+                   mr.status::text
+            FROM maintenance_requests mr
+            JOIN units u ON u.id = mr.unit_id
+        """
+        with psycopg.connect(self._database_url, connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                return [
+                    MaintenanceRecord(
+                        id=row[0],
+                        property_id=row[1],
+                        estimated_cost=Decimal(str(row[2])),
+                        actual_cost=Decimal(str(row[3])) if row[3] is not None else None,
+                        status=row[4],
+                    )
+                    for row in cur.fetchall()
+                ]
 
 
 class SyntheticIntelRepository:

@@ -1,11 +1,10 @@
 import uuid
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.config import settings
-from app.repository import SyntheticIntelRepository
-from app.routers.analytics import router as analytics_router
+from app.routers.analytics import get_repository, router as analytics_router
 from app.routers.search import router as search_router
 from app.schemas import ErrorDetail, ErrorResponse, HealthResponse, ReadyResponse
 
@@ -60,9 +59,22 @@ def create_app() -> FastAPI:
 
     @app.get("/ready", response_model=ReadyResponse, tags=["health"])
     def ready() -> ReadyResponse:
-        repo = SyntheticIntelRepository()
+        repo = get_repository()
         mode = "postgres" if repo.is_postgres_ready() else "synthetic"
         return ReadyResponse(status="ready", mode=mode)
+
+    @app.get("/metrics", response_class=PlainTextResponse, tags=["health"])
+    def metrics() -> str:
+        repo = get_repository()
+        mode = "postgres" if repo.is_postgres_ready() else "synthetic"
+        return (
+            "# HELP propertysphere_intel_up Whether PropertySphere Intel service is up\n"
+            "# TYPE propertysphere_intel_up gauge\n"
+            "propertysphere_intel_up 1\n"
+            "# HELP propertysphere_intel_mode Active repository mode\n"
+            "# TYPE propertysphere_intel_mode gauge\n"
+            f'propertysphere_intel_mode{{mode="{mode}"}} 1\n'
+        )
 
     app.include_router(analytics_router)
     app.include_router(search_router)
