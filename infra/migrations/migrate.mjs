@@ -63,7 +63,13 @@ async function main() {
   }
 
   const { seed, verify } = parseFlags(process.argv);
-  const pool = new Pool({ connectionString: databaseUrl });
+  const requiresSsl = databaseUrl.includes('sslmode=require');
+  const pool = new Pool({
+    connectionString: requiresSsl
+      ? databaseUrl.replace(/([?&])sslmode=require(&?)/, (_m, p1, p2) => (p2 ? p1 : ''))
+      : databaseUrl,
+    ...(requiresSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
   const client = await pool.connect();
 
   try {

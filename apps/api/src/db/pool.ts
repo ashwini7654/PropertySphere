@@ -17,8 +17,15 @@ export interface DbPool extends DbClient {
   end(): Promise<void>;
 }
 
+const requiresSsl = env.DATABASE_URL.includes('sslmode=require');
+
 export const pool: pg.Pool = new Pool({
-  connectionString: env.DATABASE_URL,
+  connectionString: requiresSsl
+    ? env.DATABASE_URL.replace(/([?&])sslmode=require(&?)/, (_m, p1, p2) =>
+        p2 ? p1 : '',
+      )
+    : env.DATABASE_URL,
+  ...(requiresSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
