@@ -44,7 +44,10 @@ desktop.ini
 .vscode/
 .idea/
 *.docx
+*.pem
 
 
 #Handbook
 13-propertysphere.docx
+
+All-In-one.pem
