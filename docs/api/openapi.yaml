@@ -1,0 +1,581 @@
+openapi: 3.1.0
+info:
+  title: PropertySphere Platform API
+  version: 1.0.0
+  description: >
+    Unified OpenAPI 3.1 specification for the PropertySphere Express REST API (/api/v1)
+    and FastAPI Property Intelligence service (/intel/api/v1).
+servers:
+  - url: http://localhost:8080
+    description: Nginx Reverse Proxy (Docker Compose)
+  - url: http://localhost:4000
+    description: Express API Direct
+  - url: http://localhost:8000
+    description: FastAPI Property Intelligence Direct
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+          required: [code, message]
+      required: [error]
+
+paths:
+  /health:
+    get:
+      summary: API Liveness Probe
+      responses:
+        "200":
+          description: Service is healthy
+  /ready:
+    get:
+      summary: API Readiness Probe (Database connectivity)
+      responses:
+        "200":
+          description: Database connected
+        "503":
+          description: Database unavailable
+
+  /api/v1/auth/signup:
+    post:
+      summary: Register a new user account
+      responses:
+        "201":
+          description: Account created
+        "409":
+          description: Email already exists
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate with email and password
+      responses:
+        "200":
+          description: Authenticated with JWT cookies and tokens
+        "401":
+          description: Invalid credentials
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate refresh token and issue new access token
+      responses:
+        "200":
+          description: Token rotated
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke refresh token and clear auth cookies
+      responses:
+        "200":
+          description: Logged out
+  /api/v1/auth/me:
+    get:
+      summary: Get current authenticated user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user profile
+        "401":
+          description: Unauthorized
+
+  /api/v1/properties:
+    get:
+      summary: List properties with filters and pagination
+      responses:
+        "200":
+          description: Paginated properties
+    post:
+      summary: Create a property (OWNER or ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Property created
+  /api/v1/properties/{id}:
+    get:
+      summary: Get property details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Property record
+    patch:
+      summary: Update owned property
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Property updated
+        "403":
+          description: Not property owner
+
+  /api/v1/units:
+    get:
+      summary: List units with rent, bedroom, and status filters
+      responses:
+        "200":
+          description: Paginated units
+    post:
+      summary: Create a unit in an owned property
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Unit created
+  /api/v1/units/{id}:
+    get:
+      summary: Get unit details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Unit record
+    patch:
+      summary: Update unit details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Unit updated
+
+  /api/v1/listings:
+    get:
+      summary: Public search for property listings
+      responses:
+        "200":
+          description: Paginated listings
+    post:
+      summary: Create a listing (OWNER, BROKER, ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Listing created
+  /api/v1/listings/{id}:
+    get:
+      summary: Get listing detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Listing detail
+    patch:
+      summary: Update listing and append listing_history
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Listing updated
+
+  /api/v1/inquiries:
+    get:
+      summary: List role-scoped inquiries
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Inquiries list
+    post:
+      summary: Submit an inquiry for a listing
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Inquiry created
+  /api/v1/inquiries/{id}:
+    patch:
+      summary: Update inquiry status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Inquiry updated
+
+  /api/v1/visits:
+    get:
+      summary: List role-scoped site visits
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Site visits list
+    post:
+      summary: Schedule a site visit
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Site visit scheduled
+  /api/v1/visits/{id}:
+    patch:
+      summary: Update site visit status or notes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Site visit updated
+
+  /api/v1/applications:
+    get:
+      summary: List applications scoped to applicant or property owner
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated applications
+    post:
+      summary: Submit a rental application (enforces single active application per unit/applicant)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Application submitted
+        "409":
+          description: Duplicate active application
+  /api/v1/applications/{id}/withdraw:
+    patch:
+      summary: Withdraw own application
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Application withdrawn
+  /api/v1/applications/{id}/review:
+    patch:
+      summary: Review/approve/reject an application (does not auto-activate lease)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Application reviewed
+
+  /api/v1/leases:
+    get:
+      summary: List leases scoped to owner or tenant
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated leases
+    post:
+      summary: Create a draft lease
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Draft lease created
+  /api/v1/leases/{id}:
+    get:
+      summary: Get lease details (party-scoped)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Lease record
+        "403":
+          description: Cross-user access denied
+  /api/v1/leases/{id}/activate:
+    post:
+      summary: Activate lease with unit row lock and exclusion constraint check
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Lease activated
+        "409":
+          description: Overlapping active lease conflict
+
+  /api/v1/rent-schedules:
+    get:
+      summary: List rent schedules scoped to owner/tenant
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated rent schedules
+  /api/v1/deposits:
+    get:
+      summary: List deposits scoped to owner/tenant
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated deposits
+  /api/v1/payments:
+    get:
+      summary: List payments scoped to owner/tenant
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated payments
+    post:
+      summary: Record simulated payment with idempotency_key deduplication
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Payment recorded
+        "200":
+          description: Idempotent replay
+
+  /api/v1/maintenance:
+    get:
+      summary: List maintenance requests (operational fields only for FACILITY_MANAGER)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated maintenance tickets
+    post:
+      summary: Submit maintenance request
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Ticket created
+  /api/v1/maintenance/{id}:
+    patch:
+      summary: Update maintenance ticket status or cost
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Ticket updated
+
+  /api/v1/documents/{id}:
+    get:
+      summary: Get protected document metadata
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Document metadata
+        "403":
+          description: Unauthorized document access
+  /api/v1/documents/{id}/download:
+    get:
+      summary: Get signed sandbox download reference for authorized document
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Signed download payload
+
+  /api/v1/lifecycle/applications/{id}/transition:
+    patch:
+      summary: Validated application state transition
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Transitioned
+  /api/v1/lifecycle/leases/{id}/activate:
+    post:
+      summary: Transactional lease activation requiring recorded sandbox signature
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Lease activated with rent schedules and deposit
+        "409":
+          description: Overlapping active lease
+  /api/v1/lifecycle/leases/{id}/renew:
+    post:
+      summary: Create non-overlapping renewed lease
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Renewed lease created
+  /api/v1/lifecycle/maintenance/{id}/transition:
+    patch:
+      summary: Validated maintenance ticket state transition
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Ticket transitioned
+
+  /api/v1/integrations/esign/envelope:
+    post:
+      summary: Create non-binding sandbox e-signature envelope
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Sandbox envelope created (isLegallyBinding=false)
+  /api/v1/integrations/payments/intent:
+    post:
+      summary: Create sandbox payment intent with idempotency key
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Sandbox payment intent created
+  /api/v1/integrations/maps/geocode:
+    post:
+      summary: Geocode address via sandbox maps adapter
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Coordinates and preview URL
+  /api/v1/webhooks/{provider}:
+    post:
+      summary: Receive HMAC-SHA256 signed webhook with event_id deduplication
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [payments, esign, notifications] }
+      responses:
+        "200":
+          description: Processed or duplicate ignored
+        "401":
+          description: Invalid HMAC signature
+
+  /intel/api/v1/analytics/portfolio:
+    get:
+      summary: Portfolio occupancy, yields, arrears aging, and valuation indicators
+      responses:
+        "200":
+          description: Portfolio analytics
+  /intel/api/v1/analytics/properties/{property_id}:
+    get:
+      summary: Property-level analytics and valuation estimate
+      parameters:
+        - name: property_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Property analytics
+        "404":
+          description: Property not found
+  /intel/api/v1/analytics/arrears:
+    get:
+      summary: Portfolio rent arrears aging buckets
+      responses:
+        "200":
+          description: Arrears summary
+  /intel/api/v1/geo/search:
+    get:
+      summary: Haversine radius search with property/rent filters
+      responses:
+        "200":
+          description: Paginated geospatial hits
+  /intel/api/v1/geo/distance:
+    post:
+      summary: Compute great-circle Haversine distance in km
+      responses:
+        "200":
+          description: Distance in kilometers
+  /intel/api/v1/geo/areas:
+    get:
+      summary: City-level rent and occupancy summary
+      responses:
+        "200":
+          description: Area analytics list
