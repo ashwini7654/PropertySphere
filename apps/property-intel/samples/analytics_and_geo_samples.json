@@ -1,0 +1,22 @@
+{
+  "distance_request": {
+    "origin": { "latitude": 12.971599, "longitude": 77.594563 },
+    "destination": { "latitude": 18.943888, "longitude": 72.823059 }
+  },
+  "distance_response": {
+    "distance_km": 837.217,
+    "formula": "Haversine great-circle approximation (R = 6371.0 km)"
+  },
+  "geo_search_query": {
+    "lat": 12.971599,
+    "lng": 77.594563,
+    "radius_km": 15,
+    "status": "ACTIVE",
+    "sort_by": "distance"
+  },
+  "portfolio_analytics_query": {
+    "exclude_maintenance": true,
+    "cap_rate": "0.055",
+    "operating_expense_ratio": "0.20"
+  }
+}
