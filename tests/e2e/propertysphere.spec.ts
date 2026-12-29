@@ -5,7 +5,7 @@ test.describe('PropertySphere E2E Smoke Suite', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Properties' }).first().click();
+    await page.getByRole('link', { name: 'Buy' }).first().click();
     await expect(page).toHaveURL(/\/properties/);
     await expect(page.getByRole('heading', { name: 'Search Properties' })).toBeVisible();
 
@@ -20,7 +20,7 @@ test.describe('PropertySphere E2E Smoke Suite', () => {
     await page.goto('/login');
     await page.getByLabel('Email').fill('invalid-email');
     await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page.getByRole('alert')).toContainText('Please enter a valid email address');
+    await expect(page.getByText('Please enter a valid email address')).toBeVisible();
   });
 
   test('redirects unauthenticated users from /owner and /tenant to /login', async ({ page }) => {

@@ -43,6 +43,7 @@ desktop.ini
 *.swo
 .vscode/
 .idea/
+*.docx
 
 
 #Handbook
