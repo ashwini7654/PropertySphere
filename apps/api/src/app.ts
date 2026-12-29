@@ -13,7 +13,9 @@ import { createDepositsRouter } from './routes/deposits.js';
 import { createDocumentsRouter } from './routes/documents.js';
 import { createHealthRouter } from './routes/health.js';
 import { createInquiriesRouter } from './routes/inquiries.js';
+import { createIntegrationsRouter } from './routes/integrations.js';
 import { createLeasesRouter } from './routes/leases.js';
+import { createLifecycleRouter } from './routes/lifecycle.js';
 import { createListingsRouter } from './routes/listings.js';
 import { createMaintenanceRouter } from './routes/maintenance.js';
 import { createPaymentsRouter } from './routes/payments.js';
@@ -21,6 +23,7 @@ import { createPropertiesRouter } from './routes/properties.js';
 import { createRentSchedulesRouter } from './routes/rentSchedules.js';
 import { createUnitsRouter } from './routes/units.js';
 import { createVisitsRouter } from './routes/visits.js';
+import { createWebhooksRouter } from './routes/webhooks.js';
 
 export function createApp(db: DbPool): Express {
   const app = express();
@@ -52,6 +55,9 @@ export function createApp(db: DbPool): Express {
   apiV1.use('/payments', createPaymentsRouter(db));
   apiV1.use('/maintenance', createMaintenanceRouter(db));
   apiV1.use('/documents', createDocumentsRouter(db));
+  apiV1.use('/integrations', createIntegrationsRouter(db));
+  apiV1.use('/webhooks', createWebhooksRouter(db));
+  apiV1.use('/lifecycle', createLifecycleRouter(db));
 
   app.use('/api/v1', apiV1);
 
