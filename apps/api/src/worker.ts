@@ -1,3 +1,5 @@
+import { Queue, Worker } from 'bullmq';
+import { Redis } from 'ioredis';
 import { pool, type DbPool } from './db/pool.js';
 import { sendSandboxNotification } from './integrations/notificationAdapter.js';
 import { flagOverdueRentSchedules } from './services/lifecycle.js';
@@ -27,10 +29,8 @@ export async function runWorkerTick(
   db: DbPool,
   asOfDate: string = new Date().toISOString().slice(0, 10),
 ): Promise<WorkerTickResult> {
-  // 1. Flag overdue rent schedules idempotently
   const overdueRes = await flagOverdueRentSchedules(db, asOfDate);
 
-  // 2. Dispatch daily due-date reminders via sandbox notification adapter
   const dueRes = await db.query<{ id: string; lease_id: string; due_date: string; amount_due: string }>(
     `SELECT id, lease_id, due_date, amount_due
      FROM rent_schedules
@@ -47,7 +47,6 @@ export async function runWorkerTick(
     });
   }
 
-  // 3. Retry failed webhooks bounded to 3 attempts
   const failedHooks = await db.query<{ id: string; event_id: string }>(
     `SELECT id, event_id FROM webhooks_log WHERE status = 'FAILED' LIMIT 10`,
   );
@@ -67,32 +66,54 @@ export async function runWorkerTick(
 }
 
 async function startWorker(): Promise<void> {
+  const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+  const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+
+  const lifecycleQueue = new Queue(WORKER_QUEUE_CONFIG.queueName, {
+    connection,
+    defaultJobOptions: {
+      attempts: WORKER_QUEUE_CONFIG.maxAttempts,
+      backoff: { type: 'exponential', delay: WORKER_QUEUE_CONFIG.backoffMs },
+      removeOnComplete: 50,
+      removeOnFail: 100,
+    },
+  });
+
+  const dlq = new Queue(WORKER_QUEUE_CONFIG.deadLetterQueue, { connection });
+
+  await lifecycleQueue.upsertJobScheduler(
+    'daily-lifecycle-tick',
+    { every: 60_000 },
+    { name: 'lifecycle-tick', data: {} },
+  );
+
+  const worker = new Worker(
+    WORKER_QUEUE_CONFIG.queueName,
+    async () => runWorkerTick(pool),
+    { connection },
+  );
+
+  worker.on('failed', async (job, err) => {
+    if (job && job.attemptsMade >= WORKER_QUEUE_CONFIG.maxAttempts) {
+      await dlq.add('dead-letter', {
+        jobId: job.id,
+        name: job.name,
+        error: err.message,
+        failedAt: new Date().toISOString(),
+      });
+    }
+  });
+
   console.log(
     JSON.stringify({
       timestamp: new Date().toISOString(),
       level: 'info',
-      message: 'PropertySphere background worker started',
+      message: 'PropertySphere BullMQ background worker started',
       config: WORKER_QUEUE_CONFIG,
     }),
   );
 
-  let running = true;
-  const interval = setInterval(() => {
-    if (!running) return;
-    void runWorkerTick(pool).catch((err) => {
-      console.error(
-        JSON.stringify({
-          timestamp: new Date().toISOString(),
-          level: 'error',
-          message: err instanceof Error ? err.message : 'Worker tick failed',
-        }),
-      );
-    });
-  }, 60_000);
-
   const shutdown = async (signal: string) => {
-    running = false;
-    clearInterval(interval);
     console.log(
       JSON.stringify({
         timestamp: new Date().toISOString(),
@@ -100,6 +121,10 @@ async function startWorker(): Promise<void> {
         message: `Worker received ${signal}, shutting down`,
       }),
     );
+    await worker.close();
+    await lifecycleQueue.close();
+    await dlq.close();
+    await connection.quit();
     await pool.end();
     process.exit(0);
   };
@@ -108,6 +133,6 @@ async function startWorker(): Promise<void> {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
-if (process.argv[1] && process.argv[1].endsWith('worker.ts')) {
+if (process.argv[1] && (process.argv[1].endsWith('worker.ts') || process.argv[1].endsWith('worker.js'))) {
   void startWorker();
 }
