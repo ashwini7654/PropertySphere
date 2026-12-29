@@ -1,0 +1,11 @@
+{
+  "name": "@propertysphere/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"apps/web dev placeholder\"",
+    "build": "echo \"apps/web build placeholder\"",
+    "lint": "echo \"apps/web lint placeholder\"",
+    "test": "echo \"apps/web test placeholder\""
+  }
+}

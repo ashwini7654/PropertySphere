@@ -1,0 +1,11 @@
+{
+  "name": "@propertysphere/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"apps/api dev placeholder\"",
+    "build": "echo \"apps/api build placeholder\"",
+    "lint": "echo \"apps/api lint placeholder\"",
+    "test": "echo \"apps/api test placeholder\""
+  }
+}
