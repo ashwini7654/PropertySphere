@@ -94,7 +94,7 @@ describe('PropertySphere Web Frontend', () => {
       target: { value: 'broker@propertysphere.example' },
     });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } });
-    fireEvent.change(screen.getByLabelText('Account Role'), { target: { value: 'BROKER' } });
+    fireEvent.change(screen.getByLabelText('Account Purpose'), { target: { value: 'BROKER' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
 
     await waitFor(() => {

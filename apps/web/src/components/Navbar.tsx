@@ -6,12 +6,12 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 
 const NAV_LINKS = [
-  { href: '/properties', label: 'Properties' },
-  { href: '/owner', label: 'Owner Portal' },
-  { href: '/broker', label: 'Broker CRM' },
-  { href: '/tenant', label: 'Tenant Portal' },
-  { href: '/facility', label: 'Facility' },
-  { href: '/admin', label: 'Admin' },
+  { href: '/properties?intent=BUY', label: 'Buy' },
+  { href: '/properties?intent=RENT', label: 'Rent' },
+  { href: '/sell', label: 'Sell' },
+  { href: '/properties?propertyType=COMMERCIAL', label: 'Commercial' },
+  { href: '/#calculators', label: 'Calculators' },
+  { href: '/#advice', label: 'Advice' },
 ];
 
 export function Navbar() {
@@ -19,58 +19,60 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white">
-            <Building2 className="h-5 w-5" />
+        <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
+            <Building2 className="h-4 w-4" />
           </span>
-          <span className="text-lg tracking-tight">PropertySphere</span>
+          <span className="text-xl">
+            <span className="text-brand-600">property</span>
+            <span className="text-rose-600">sphere</span>
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 md:flex">
+        <nav className="hidden items-center gap-6 md:flex">
           {NAV_LINKS.map((item) => (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
-              className="text-sm font-medium text-slate-600 transition-colors hover:text-brand-600"
+              className="text-sm font-medium text-slate-700 transition-colors hover:text-brand-600"
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
+          <Link
+            href="/sell"
+            className="rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            List Privately
+          </Link>
+
           {user ? (
             <>
-              <div className="text-right">
+              <div className="pl-1 text-right">
                 <p className="text-xs font-semibold text-slate-900">{user.fullName}</p>
                 <p className="text-[11px] text-slate-500">{user.role}</p>
               </div>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Logout
               </button>
             </>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Login
-              </Link>
-              <Link
-                href="/signup"
-                className="rounded-lg bg-brand-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
-              >
-                Sign Up
-              </Link>
-            </>
+            <Link
+              href="/auth"
+              className="rounded-md border border-rose-500 px-4 py-1.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+            >
+              Sign in / Create Account
+            </Link>
           )}
         </div>
 
@@ -89,7 +91,7 @@ export function Navbar() {
           <div className="flex flex-col gap-3">
             {NAV_LINKS.map((item) => (
               <Link
-                key={item.href}
+                key={item.label}
                 href={item.href}
                 onClick={() => setOpen(false)}
                 className="text-sm font-medium text-slate-700 hover:text-brand-600"
@@ -97,7 +99,14 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
-            <div className="mt-2 flex items-center gap-3 border-t border-slate-100 pt-3">
+            <Link
+              href="/sell"
+              onClick={() => setOpen(false)}
+              className="text-sm font-medium text-brand-600"
+            >
+              List Privately
+            </Link>
+            <div className="mt-2 flex items-center gap-2.5 border-t border-slate-100 pt-3">
               {user ? (
                 <button
                   type="button"
@@ -105,28 +114,19 @@ export function Navbar() {
                     void logout();
                     setOpen(false);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Logout ({user.fullName})
                 </button>
               ) : (
-                <>
-                  <Link
-                    href="/login"
-                    onClick={() => setOpen(false)}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
-                  >
-                    Login
-                  </Link>
-                  <Link
-                    href="/signup"
-                    onClick={() => setOpen(false)}
-                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white"
-                  >
-                    Sign Up
-                  </Link>
-                </>
+                <Link
+                  href="/auth"
+                  onClick={() => setOpen(false)}
+                  className="rounded-md border border-rose-500 px-3.5 py-1.5 text-sm font-medium text-rose-600"
+                >
+                  Sign in / Create Account
+                </Link>
               )}
             </div>
           </div>
